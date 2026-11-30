@@ -960,7 +960,7 @@ applyTheme();
 go('home');
 mirror();
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(() => { checkReminders(); if (state.settings.notify) registerPeriodic(); }).catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(() => { checkReminders(); if (state.settings.notify) registerPeriodic(); }).catch(() => {});
 }
 { const pp = new URLSearchParams(location.search).get('pp'); if (pp !== null) { history.replaceState(null, '', location.pathname); setTimeout(() => importPayments(pp), 100); } }
 function takeHash() {
