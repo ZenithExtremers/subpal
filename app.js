@@ -1,6 +1,6 @@
 'use strict';
 /* SubPal — サブスク管理PWA */
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 const KEY = 'subpal.v1';
 const DATA_CACHE = 'subpal-data';
 
@@ -964,15 +964,27 @@ mirror();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(() => { checkReminders(); if (state.settings.notify) registerPeriodic(); }).catch(() => {});
 }
-{ const pp = new URLSearchParams(location.search).get('pp'); if (pp !== null) { history.replaceState(null, '', location.pathname); setTimeout(() => importPayments(pp), 100); } }
+/* 受け取った支払いは、URLから消す前にまず端末に控える（取り込む前に読み込み直しが起きても消えないように） */
+const PENDING_KEY = 'subpal.pending';
+function keepPending(v) { try { localStorage.setItem(PENDING_KEY, (localStorage.getItem(PENDING_KEY) || '') + v + ';'); } catch {} }
+function runPending() {
+  let v = '';
+  try { v = localStorage.getItem(PENDING_KEY) || ''; } catch {}
+  if (!v) return;
+  importPayments(v); // 取り込み済みのものは重複キーで飛ばされる
+  try { localStorage.removeItem(PENDING_KEY); } catch {}
+}
+{ const pp = new URLSearchParams(location.search).get('pp'); if (pp !== null) { keepPending(pp); history.replaceState(null, '', location.pathname); } }
 function takeHash() {
   if (!location.hash.startsWith('#pp=')) return;
   let v = location.hash.slice(4);
   try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch {}
+  keepPending(v);
   history.replaceState(null, '', location.pathname + location.search);
-  setTimeout(() => importPayments(v), 100);
+  setTimeout(runPending, 100);
 }
 takeHash();
+setTimeout(runPending, 100); // 前回取り込みそこねた分があれば
 window.addEventListener('hashchange', takeHash);
 if (new URLSearchParams(location.search).get('spend')) { history.replaceState(null, '', location.pathname); setTimeout(() => { go('pay'); openPayForm(null); }, 300); }
 if (new URLSearchParams(location.search).get('add')) { history.replaceState(null, '', location.pathname); setTimeout(openPicker, 300); }
