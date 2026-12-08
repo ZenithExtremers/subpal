@@ -1,6 +1,6 @@
 'use strict';
 /* SubPal — サブスク管理PWA */
-const VERSION = '1.9.3';
+const VERSION = '1.9.4';
 const KEY = 'subpal.v1';
 const DATA_CACHE = 'subpal-data';
 
@@ -603,9 +603,11 @@ function importPayments(str) {
     state.pay.payments.push({ id: uid(), key, date, amount, shop, t: Date.now() + n });
     n++; sum += amount;
   }
+  // Automate は取りこぼし対策で同じ記録を何度も送ってくるので、新しいものがないときは何もしない
+  if (!n) return;
   save();
   go('pay');
-  toast(n ? `PayPayの支払い${n}件（${yen(sum)}）を取り込んだよ` : '新しい支払いはなかったよ');
+  toast(`PayPayの支払い${n}件（${yen(sum)}）を取り込んだよ`);
 }
 
 /* ---------- 描画まとめ ---------- */

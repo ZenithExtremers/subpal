@@ -1,4 +1,4 @@
-# SubPal 引き継ぎメモ（v1.9.3 / 2026-11-13）
+# SubPal 引き継ぎメモ（v1.9.4 / 2026-11-13）
 
 ## 概要
 - サブスク管理＋PayPay使用額の集計をするPWA。マスコットはペンギンの「パル」
@@ -17,7 +17,7 @@
 | manifest.webmanifest | PWA設定。ショートカット「使った額を入力」(`?spend=1`)・「サブスクを追加」(`?add=1`) |
 | icons/ | アイコン（icon.svg / maskable.svg が元。PNGは rsvg-convert で生成） |
 
-**更新時のルール**：app.js 等を変えたら `sw.js` の `CACHE`（今は `subpal-shell-v15`）の数字を上げる。上げないとスマホに反映されにくい。`app.js` の `VERSION` も上げる（今は 1.9.3）。
+**更新時のルール**：app.js 等を変えたら `sw.js` の `CACHE`（今は `subpal-shell-v16`）の数字を上げる。上げないとスマホに反映されにくい。`app.js` の `VERSION` も上げる（今は 1.9.4）。
 
 ## 状態（state）の形
 ```js
@@ -48,9 +48,11 @@
 2026-11-22：MacroDroid の無料期間が切れて止まったため、無料の Automate（LlamaLab）へ乗り換えた（2026-11-24 実機確認済み）。下の MacroDroid の設定は参考として残す。
 
 **Automate フロー（1つのフローを Fork で2本に分ける）**
-- 流れ1（Fork の OK）：③ Notification posted?（When transition／Package `jp.ne.paypay.android.app`／出力 Message→`msg`、When timestamp→`ts`、Dictionary of extras→`ex`。NO は自分の IN へ）→ ④ Atomic load `log` → ⑤ Variable set `log` = `log ++ ts ++ "_" ++ msg ++ "\n" ++ ex["android.bigText"] ++ ";"` → ⑥ Atomic store `log` → ③へ戻る
-- 流れ2（Fork の NEW）：⑦ App in foreground?（When changed／Package `org.chromium.webapk.a332913b0b8a1bd1b_v2`＝SubPal。NO は自分の IN へ）→ ⑧ Atomic load `log` → ⑨ Expression true? `log`（NO は⑦へ）→ ⑩ App start（Package＝SubPal／Action `android.intent.action.VIEW`／Data URI `"https://zenithextremers.github.io/subpal/#pp=" ++ urlEncode(log)`）→ ⑪ Variable set `log` = `null` → ⑫ Atomic store `log` → ⑦へ戻る
-- SubPal を開くだけで、たまった支払いが取り込まれる。実機で取り込み成功（2026-11-24、¥105）
+- 流れ1（Fork の OK）：③ Notification posted?（When transition／Package `jp.ne.paypay.android.app`／出力 Message→`msg`、When timestamp→`ts`、Dictionary of extras→`ex`。NO は自分の IN へ）→ ④ Atomic load `log` → ⑤ Variable set `log` = `(length(log) > 3000 ? "" : log) ++ ts ++ "_" ++ msg ++ "\n" ++ ex["android.bigText"] ++ ";"`（3000文字を超えたら古い分を捨てる） → ⑥ Atomic store `log` → ③へ戻る
+- 流れ2（Fork の NEW）：⑦ App in foreground?（When changed／Package `org.chromium.webapk.a332913b0b8a1bd1b_v2`＝SubPal。NO は自分の IN へ）→ ⑧ Atomic load `log` → ⑨ Expression true? `log != sent`（前回送った後に新しい支払いがあるときだけ。NO は⑦へ）→ Delay 2秒（SubPal が開ききるのを待つ）→ ⑩ App start（Package＝SubPal／Action `android.intent.action.VIEW`／Data URI `"https://zenithextremers.github.io/subpal/#pp=" ++ urlEncode(log)`）→ ⑪ Variable set `sent` = `log` → ⑦へ戻る
+- `log` は空にしない（送りそこねても次の支払いのときにまとめて送り直せるように）。SubPal は重複キーで二重取り込みを防ぎ、新しい記録がないときは何も表示しない
+- 2026-12-08：開いた直後（3ミリ秒後）に送っていたため、SubPal が受け取りそこねて¥153が消えた。上の形（Delay＋空にしない）に変更
+- SubPal を開くだけで、たまった支払いが取り込まれる（旧形式：⑪で log を null にして⑫で保存していた）。実機で取り込み成功（2026-11-24、¥105）
 - Automate は STOP (2) ＝2本動いている状態が正常。START を重ねて押すと二重取り込みの原因になる
 PayPayにはつながない。Android の MacroDroid が PayPay の支払い通知から金額を拾い、SubPal に URL で渡す。
 
